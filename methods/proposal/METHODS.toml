@@ -1,0 +1,11 @@
+[package]
+name = "proposal"
+address = "github.com/RobinHrt/sales_proposal"
+version = "1.0.0"
+description = "Sales Proposal Generator: parallel challenge extraction, solution mapping, and competitive positioning"
+license = "MIT"
+mthds_version = ">=1.0.0"
+main_pipe = "generate_proposal"
+
+[exports.sales_proposal]
+pipes = ["generate_proposal", "extract_client_challenges", "map_solutions", "position_differentiators", "parallel_analysis", "compile_proposal"]

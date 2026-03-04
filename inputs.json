@@ -1,0 +1,18 @@
+{
+  "discovery_notes": {
+    "concept": "native.Text",
+    "content": { "text": "text_value" }
+  },
+  "solution_catalog": {
+    "concept": "native.Text",
+    "content": { "text": "text_value" }
+  },
+  "pricing_guidelines": {
+    "concept": "native.Text",
+    "content": { "text": "text_value" }
+  },
+  "template_framework": {
+    "concept": "native.Text",
+    "content": { "text": "text_value" }
+  }
+}

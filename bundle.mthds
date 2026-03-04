@@ -1,0 +1,183 @@
+domain = "sales_proposal"
+description = "Generates a structured, client-ready sales proposal from discovery notes, solution catalog, pricing guidelines, and template framework. Extracts client challenges, maps solutions, and positions differentiators in parallel, then compiles a comprehensive proposal."
+main_pipe = "generate_proposal"
+
+# --- Concepts ---
+
+[concept.ClientChallenges]
+description = "Extracted and quantified client challenges from discovery notes"
+refines = "Text"
+
+[concept.SolutionMapping]
+description = "Solution components mapped to specific client challenges"
+refines = "Text"
+
+[concept.CompetitivePositioning]
+description = "Differentiators positioned against client evaluation criteria"
+refines = "Text"
+
+[concept.ParallelAnalysis]
+description = "Combined results from parallel challenge extraction, solution mapping, and positioning"
+
+[concept.ParallelAnalysis.structure]
+client_challenges = { type = "concept", concept_ref = "sales_proposal.ClientChallenges", description = "Extracted client challenges", required = true }
+solution_mapping = { type = "concept", concept_ref = "sales_proposal.SolutionMapping", description = "Solution-to-challenge mapping", required = true }
+competitive_positioning = { type = "concept", concept_ref = "sales_proposal.CompetitivePositioning", description = "Competitive positioning", required = true }
+
+[concept.SalesProposal]
+description = "Complete structured sales proposal"
+
+[concept.SalesProposal.structure]
+executive_summary = { type = "text", description = "Client-specific summary leading with their pain and quantified business impact", required = true }
+current_state = { type = "text", description = "Client challenges extracted from discovery, quantified where possible", required = true }
+proposed_solution = { type = "text", description = "Solution components mapped to client challenges with expected outcomes", required = true }
+implementation_plan = { type = "text", description = "Phases, timelines, milestones, dependencies, resource requirements, risk mitigation", required = true }
+investment_summary = { type = "text", description = "Pricing tier, total contract value, payment terms, ROI projection", required = true }
+why_us = { type = "text", description = "Differentiators positioned against client evaluation criteria", required = true }
+social_proof = { type = "text", description = "Relevant case studies and references matched to client industry/size", required = true }
+next_steps = { type = "text", description = "Specific, dated actions for both parties", required = true }
+deal_size_tier = { choices = ["enterprise", "mid_market", "smb"], description = "Deal size tier", required = true }
+complexity = { choices = ["standard", "custom", "highly_custom"], description = "Proposal complexity level", required = true }
+
+# --- Pipes ---
+
+[pipe.extract_client_challenges]
+type = "PipeLLM"
+description = "Extract and quantify client challenges from discovery notes"
+inputs = { discovery_notes = "Text" }
+output = "ClientChallenges"
+model = "$writing-factual"
+prompt = """You are a sales strategist extracting client challenges from discovery notes.
+
+Discovery Notes:
+@discovery_notes
+
+Extract every client challenge mentioned or implied:
+1. List each challenge with specific detail (not generic statements)
+2. Quantify where possible: revenue at risk, hours wasted, cost of status quo
+3. Prioritize by business impact (highest first)
+4. Identify the underlying root cause for each challenge
+5. Note who in the organization feels each pain most acutely (buyer persona)
+
+Be thorough — a missed challenge is a missed opportunity to show value in the proposal."""
+
+[pipe.map_solutions]
+type = "PipeLLM"
+description = "Map solution components to client challenges"
+inputs = { discovery_notes = "Text", solution_catalog = "Text" }
+output = "SolutionMapping"
+model = "$engineering-structured"
+prompt = """You are a solutions architect mapping products to client needs.
+
+Discovery Notes:
+@discovery_notes
+
+Solution Catalog:
+@solution_catalog
+
+Map solution components to client challenges:
+1. For each client challenge, identify the specific solution component(s) that address it
+2. For each component: what it does, which pain it solves, expected outcome
+3. Every solution component MUST trace back to a stated client challenge — no feature-dumping
+4. If a challenge has no solution in the catalog, flag it as a gap
+5. Suggest an implementation sequence based on quickest time-to-value
+
+Focus on outcomes the client cares about, not features we want to sell."""
+
+[pipe.position_differentiators]
+type = "PipeLLM"
+description = "Position differentiators against client evaluation criteria"
+inputs = { discovery_notes = "Text", solution_catalog = "Text", pricing_guidelines = "Text" }
+output = "CompetitivePositioning"
+model = "$writing-creative"
+prompt = """You are a competitive strategist positioning our offering.
+
+Discovery Notes:
+@discovery_notes
+
+Solution Catalog:
+@solution_catalog
+
+Pricing Guidelines:
+@pricing_guidelines
+
+Position our differentiators:
+1. Identify the client's likely evaluation criteria from their challenges and questions
+2. For each criterion, articulate why we're the best choice — with evidence, not assertions
+3. Address likely competitive alternatives the client is considering
+4. Frame pricing as investment with ROI, not cost
+5. Identify relevant case studies or proof points that match the client's industry, size, or use case
+6. Suggest specific customer references if available
+
+Position honestly — overselling erodes trust."""
+
+[pipe.parallel_analysis]
+type = "PipeParallel"
+description = "Extract challenges, map solutions, and position differentiators in parallel"
+inputs = { discovery_notes = "Text", solution_catalog = "Text", pricing_guidelines = "Text" }
+output = "ParallelAnalysis"
+branches = [
+    { pipe = "extract_client_challenges", result = "client_challenges" },
+    { pipe = "map_solutions", result = "solution_mapping" },
+    { pipe = "position_differentiators", result = "competitive_positioning" },
+]
+add_each_output = true
+combined_output = "ParallelAnalysis"
+
+[pipe.compile_proposal]
+type = "PipeLLM"
+description = "Compile the final structured proposal from parallel analysis"
+inputs = { analysis = "ParallelAnalysis", discovery_notes = "Text", template_framework = "Text", pricing_guidelines = "Text" }
+output = "SalesProposal"
+model = "$engineering-structured"
+prompt = """You are a senior sales leader compiling a client-ready proposal.
+
+Template Framework:
+@template_framework
+
+Pricing Guidelines:
+@pricing_guidelines
+
+Client Challenges:
+@analysis.client_challenges
+
+Solution Mapping:
+@analysis.solution_mapping
+
+Competitive Positioning:
+@analysis.competitive_positioning
+
+Discovery Notes (for context):
+@discovery_notes
+
+Compile a comprehensive sales proposal:
+
+1. **Executive summary**: Lead with the client's pain and the quantified business impact of solving it. End with our recommendation. This page sells the meeting to read the rest.
+
+2. **Current state**: Present the client's challenges in their language, quantified. Show we understand their world.
+
+3. **Proposed solution**: Map every solution component to a client challenge. No orphan features. For each: what it does, which pain it solves, expected outcome.
+
+4. **Implementation plan**: Phases with timelines, milestones, dependencies. Resource requirements for both sides. Risk mitigation per phase.
+
+5. **Investment summary**: Apply the appropriate pricing tier. Include total contract value, payment terms, and ROI projection based on the client's stated metrics.
+
+6. **Why us**: Differentiators positioned against their evaluation criteria. Evidence-based, not assertion-based.
+
+7. **Social proof**: Case studies and references matched to their industry and size.
+
+8. **Next steps**: Specific, dated actions. Not "let's schedule a follow-up" but "Review proposal by [date], technical deep-dive on [date]."
+
+9. **Metadata**: Classify the deal as enterprise/mid_market/smb and standard/custom/highly_custom.
+
+The proposal should be ready for the client to read. Professional tone, client-centric language."""
+
+[pipe.generate_proposal]
+type = "PipeSequence"
+description = "Generate a structured sales proposal via parallel analysis and compilation"
+inputs = { discovery_notes = "Text", solution_catalog = "Text", pricing_guidelines = "Text", template_framework = "Text" }
+output = "SalesProposal"
+steps = [
+    { pipe = "parallel_analysis", result = "analysis" },
+    { pipe = "compile_proposal", result = "proposal" },
+]
